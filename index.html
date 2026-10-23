@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Iran — A Nation in Motion (1953–2026)</title>
+<style>
+  :root {
+    --bg: #07090d;
+    --panel: rgba(13, 17, 24, 0.88);
+    --border: rgba(120, 140, 170, 0.22);
+    --fg: #e8e6e1;
+    --muted: #97a3b4;
+    --accent: #e8b34b;
+    --calm: #16222b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--fg);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ── header ─────────────────────────────── */
+  #hud-top { position: fixed; top: 14px; left: 16px; right: 16px; display: flex;
+    justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  #title h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.06em; }
+  #title .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  #yearbox { text-align: right; }
+  #year { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums;
+    line-height: 1; color: var(--accent); text-shadow: 0 0 24px rgba(232,179,75,.25); }
+  #chapter { font-size: 12px; color: var(--muted); margin-top: 4px; letter-spacing: .12em;
+    text-transform: uppercase; }
+
+  /* ── event card ─────────────────────────── */
+  #card { position: fixed; left: 16px; top: 92px; width: 380px; max-width: 42vw;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px 13px; backdrop-filter: blur(10px);
+    opacity: 0; transform: translateY(8px); transition: opacity .45s, transform .45s;
+    pointer-events: none; }
+  #card.show { opacity: 1; transform: translateY(0); }
+  #card .date { font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  #card .badge { font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+    letter-spacing: .1em; text-transform: uppercase; color: #0b0d10; font-weight: 700; }
+  #card .reported { font-size: 9.5px; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid rgba(232,179,75,.5); color: var(--accent); letter-spacing: .08em; }
+  #card h2 { font-size: 17px; margin: 7px 0 6px; line-height: 1.25; }
+  #card p { font-size: 12.5px; line-height: 1.55; color: #c4cbd6; }
+
+  /* ── rial panel ─────────────────────────── */
+  #rial { position: fixed; right: 16px; bottom: 118px; width: 250px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; backdrop-filter: blur(10px); }
+  #rial .lbl { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  #rial .val { font-size: 15px; font-weight: 600; color: #ff8f6b; font-variant-numeric: tabular-nums; }
+  #rial canvas { position: static; width: 100%; height: 56px; margin-top: 6px; }
+
+  /* ── legend ─────────────────────────────── */
+  #legend { position: fixed; left: 16px; bottom: 118px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px;
+    font-size: 10.5px; color: var(--muted); backdrop-filter: blur(10px);
+    display: grid; grid-template-columns: auto auto; gap: 3px 14px; }
+  #legend .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 6px; vertical-align: middle; }
+
+  /* ── transport bar ──────────────────────── */
+  #transport { position: fixed; left: 16px; right: 16px; bottom: 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 16px 12px; backdrop-filter: blur(12px); }
+  #chapters { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+  #chapters button { font-size: 10px; letter-spacing: .05em; padding: 4px 9px;
+    border-radius: 999px; border: 1px solid var(--border); background: transparent;
+    color: var(--muted); cursor: pointer; transition: all .2s; }
+  #chapters button:hover { color: var(--fg); border-color: var(--accent); }
+  #chapters button.active { background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 700; }
+  #scrubrow { display: flex; align-items: center; gap: 12px; }
+  .tbtn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border);
+    background: transparent; color: var(--fg); font-size: 15px; cursor: pointer; flex: none; }
+  .tbtn:hover { border-color: var(--accent); color: var(--accent); }
+  #speeds { display: flex; gap: 4px; flex: none; }
+  #speeds button { font-size: 11px; padding: 5px 9px; border-radius: 7px;
+    border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+  #speeds button.active { background: rgba(232,179,75,.18); color: var(--accent); border-color: var(--accent); }
+  #track { position: relative; flex: 1; height: 34px; }
+  #ticks { position: absolute; left: 0; right: 0; top: 4px; height: 12px; pointer-events: none; }
+  #ticks i { position: absolute; width: 3px; height: 10px; border-radius: 2px; opacity: .8; }
+  input[type=range] { position: absolute; left: 0; right: 0; top: 17px; width: 100%;
+    -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, #2a3542, #2a3542); outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent); border: 2px solid #0b0d10;
+    box-shadow: 0 0 12px rgba(232,179,75,.6); cursor: grab; }
+  #fillbar { position: absolute; left: 0; top: 17px; height: 4px; border-radius: 2px;
+    background: var(--accent); pointer-events: none; opacity: .85; }
+  #hint { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: var(--muted); opacity: .75; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="map"></canvas>
+</div>
+
+<div id="hud-top">
+  <div id="title">
+    <h1>IRAN · A NATION IN MOTION</h1>
+    <div class="sub">1953 coup → 1979 revolution → war → protest cycles → 2026 crisis · heat = unrest intensity</div>
+  </div>
+  <div id="yearbox">
+    <div id="year">1953</div>
+    <div id="chapter">1953 Coup</div>
+  </div>
+</div>
+
+<div id="card">
+  <div class="date"><span id="c-date"></span><span class="badge" id="c-badge"></span><span class="reported" id="c-reported" style="display:none">as reported</span></div>
+  <h2 id="c-title"></h2>
+  <p id="c-desc"></p>
+</div>
+
+<div id="rial">
+  <div class="lbl">Free-market rial per US $ (log)</div>
+  <div class="val" id="rial-val">85 / $</div>
+  <canvas id="rialchart"></canvas>
+</div>
+
+<div id="legend"></div>
+<div id="hint">space = play/pause · ←/→ = prev/next event · drag the scrubber to control time</div>
+
+<div id="transport">
+  <div id="chapters"></div>
+  <div id="scrubrow">
+    <button class="tbtn" id="playbtn" title="play/pause">▶</button>
+    <div id="track">
+      <div id="ticks"></div>
+      <div id="fillbar"></div>
+      <input type="range" id="scrub" min="1952.5" max="2026.8" step="0.005" value="1952.5">
+    </div>
+    <div id="speeds">
+      <button data-s="0.5">0.5×</button>
+      <button data-s="1" class="active">1×</button>
+      <button data-s="2">2×</button>
+      <button data-s="4">4×</button>
+    </div>
+  </div>
+</div>
+
+<script src="data/iran_geo.js"></script>
+<script src="data/neighbors.js"></script>
+<script src="data/events.js"></script>
+<script>
+"use strict";
+/* ════════════════════════════════════════════════════════════
+   Iran 1953–2026 — procedural canvas renderer
+   ════════════════════════════════════════════════════════════ */
+const T0 = 1952.5, T1 = 2026.8;
+const EVENTS = [...window.IRAN_EVENTS].sort((a,b)=>a.d-b.d);
+const CITIES = window.IRAN_CITIES, CHAPTERS = window.IRAN_CHAPTERS;
+
+const TYPE_COLOR = {
+  coup:"#e8b34b", protest:"#ff6b4a", war:"#ff3b3b", atrocity:"#c81e5b",
+  political:"#5aa7e8", nuclear:"#b07ae0", sanction:"#3ecfd0",
+  disaster:"#4db6ac", diplomacy:"#63c76a", assassination:"#e05ac8"
+};
+const TYPE_LABEL = { coup:"Coup", protest:"Protest", war:"War", atrocity:"Atrocity",
+  political:"Politics", nuclear:"Nuclear", sanction:"Sanctions", disaster:"Disaster",
+  diplomacy:"Diplomacy", assassination:"Assassination" };
+
+/* ── war / strike flow definitions (origin → targets) ─────── */
+const FLOWS = [
+  { d:1980.72, dur:7.9, from:"baghdad", to:["khorramshahr","abadan","ahvaz"], color:"#ff3b3b", kind:"invasion" },
+  { d:2025.45, dur:0.04, from:"israel", to:["natanz","fordow","isfahan"], color:"#ff3b3b", kind:"strike" },
+  { d:2025.47, dur:0.04, from:"israel", to:["fordow","natanz"], color:"#5aa7e8", kind:"strike" },
+  { d:2026.16, dur:0.06, from:"israel", to:["tehran","fordow"], color:"#ff3b3b", kind:"strike" },
+  { d:2026.17, dur:0.06, from:"tehran", to:["gulf"], color:"#e8b34b", kind:"strike" }
+];
+const SANCTIONS = EVENTS.filter(e=>e.type==="sanction").map(e=>({d:e.d, dur: e.d>2018?4:3}));
+
+/* ── canvas setup ─────────────────────────────────────────── */
+const cv = document.getElementById("map"), ctx = cv.getContext("2d");
+let W=0, H=0, DPR=1;
+function resize(){ DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W*DPR; cv.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+window.addEventListener("resize", resize); resize();
+
+/* ── projection (equirectangular with cos-latitude) ───────── */
+const LAT0 = 32.5, COSL = Math.cos(LAT0*Math.PI/180);
+const LONSPAN = 20.5, LATSPAN = 16.5;           // full-region frame
+const cam = { x: 53.5, y: 32.5, z: 1, tx: 53.5, ty: 32.5, tz: 1 };
+function scale(){ return Math.min(W/LONSPAN, H/LATSPAN) * cam.z; }
+function px(lon, lat){ const s = scale();
+  return [ W/2 + (lon - cam.x)*COSL*s, H/2 - (lat - cam.y)*s ]; }
+
+/* ── geometry prep ────────────────────────────────────────── */
+// normalise to: array of polygons, each polygon = array of rings
+function polysOf(geom){ return geom.type==="Polygon" ? [geom.coordinates] : geom.coordinates; }
+const PROVINCES = window.IRAN_GEO.features.map(f=>({
+  name: f.properties.adm1_name || f.properties.shapeName || "",
+  polys: polysOf(f.geometry), heat: 0
+}));
+const NEIGH = window.NEIGHBORS.features.map(f=>({ name:f.properties.name, polys:polysOf(f.geometry) }));
+
+function inPoly(x, y, ring){ let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [xi,yi]=ring[i],[xj,yj]=ring[j];
+    if(((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) inside=!inside;
+  } return inside; }
+function pointInProvince(lon,lat,p){ for(const ring of p.polys){ if(inPoly(lon,lat,ring[0])) return true; } return false; }
+
+// map each city to a province index (for heat)
+for(const key in CITIES){ const c=CITIES[key]; c.prov=-1;
+  for(let i=0;i<PROVINCES.length;i++){ if(pointInProvince(c.lon,c.lat,PROVINCES[i])){ c.prov=i; break; } } }
+
+/* ── state ────────────────────────────────────────────────── */
+let t = T0, playing = false, speed = 1, hold = 0;
+let ripples = [], cards = [], lastShown = null, stars = [];
+for(let i=0;i<140;i++) stars.push({x:Math.random(),y:Math.random(),s:Math.random()*1.4+0.3,ph:Math.random()*6.28});
+
+function chapterAt(tt){ let c=CHAPTERS[0]; for(const ch of CHAPTERS){ if(tt>=ch.t) c=ch; } return c; }
+
+/* ── event firing ─────────────────────────────────────────── */
+function fire(e){
+  const col = TYPE_COLOR[e.type] || "#fff";
+  for(const ck of e.cities){
+    const c = CITIES[ck]; if(!c) continue;
+    ripples.push({ lon:c.lon, lat:c.lat, born:performance.now(), life: 2600+e.intensity*450,
+      color: col, rings: Math.min(3, 1+Math.floor(e.intensity/2)) });
+    if(c.prov>=0) PROVINCES[c.prov].heat = Math.min(6, PROVINCES[c.prov].heat + e.intensity*0.55);
+  }
+  showCard(e);
+  hold = Math.max(1.6, 3.4 - e.intensity*0.35);   // documentary dwell, seconds
+}
+function showCard(e){
+  if(lastShown===e) return; lastShown=e;
+  document.getElementById("c-date").textContent = e.date;
+  const b=document.getElementById("c-badge"); b.textContent=TYPE_LABEL[e.type];
+  b.style.background=TYPE_COLOR[e.type];
+  document.getElementById("c-reported").style.display = e.reported ? "" : "none";
+  document.getElementById("c-title").textContent = e.title;
+  document.getElementById("c-desc").textContent = e.desc;
+  const card=document.getElementById("card");
+  card.classList.remove("show"); void card.offsetWidth; card.classList.add("show");
+}
+function syncCardToTime(){
+  let e=null; for(const ev of EVENTS){ if(ev.d<=t) e=ev; }
+  if(e) showCard(e);
+}
+
+/* ── main draw ────────────────────────────────────────────── */
+function heatColor(h){
+  if(h<=0.02) return "#141d26";
+  const k = Math.min(1, h/5);
+  // calm slate → amber → red
+  const stops=[[20,29,38],[70,45,25],[150,55,30],[215,70,45],[255,90,60]];
+  const f=k*(stops.length-1), i=Math.min(stops.length-2, Math.floor(f)), u=f-i;
+  const a=stops[i], b=stops[i+1];
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*u)},${Math.round(a[1]+(b[1]-a[1])*u)},${Math.round(a[2]+(b[2]-a[2])*u)})`;
+}
+
+function drawPolys(polys, fill, stroke, lw){
+  ctx.beginPath();
+  for(const poly of polys){ for(const ring of poly){
+    const p0=px(ring[0][0],ring[0][1]); ctx.moveTo(p0[0],p0[1]);
+    for(let i=1;i<ring.length;i++){ const p=px(ring[i][0],ring[i][1]); ctx.lineTo(p[0],p[1]); }
+    ctx.closePath();
+  }}
+  if(fill){ ctx.fillStyle=fill; ctx.fill(); }
+  if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw||1; ctx.stroke(); }
+}
+
+function draw(now, dt){
+  // sea / background
+  const g = ctx.createRadialGradient(W/2,H/2,0, W/2,H/2, Math.max(W,H)*0.75);
+  g.addColorStop(0,"#0b1017"); g.addColorStop(1,"#05070a");
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // stars
+  ctx.save();
+  for(const s of stars){ const a=0.10+0.10*Math.sin(now/1400+s.ph);
+    ctx.fillStyle=`rgba(160,190,230,${a})`; ctx.fillRect(s.x*W, s.y*H, s.s, s.s); }
+  ctx.restore();
+
+  // neighbors
+  for(const n of NEIGH) drawPolys(n.polys, "#10151d", "rgba(120,140,170,0.16)", 1);
+  ctx.fillStyle="rgba(150,165,185,0.35)"; ctx.font="11px Segoe UI"; ctx.textAlign="center";
+  for(const n of NEIGH){ // label at first polygon centroid-ish (first ring avg)
+    const r=n.polys[0][0]; let x=0,y=0; for(const pt of r){x+=pt[0];y+=pt[1];}
+    x/=r.length; y/=r.length; const p=px(x,y);
+    if(p[0]>10&&p[0]<W-10&&p[1]>10&&p[1]<H-10) ctx.fillText(n.name.toUpperCase(), p[0], p[1]);
+  }
+
+  // Iran provinces with heat
+  for(const p of PROVINCES){
+    p.heat *= Math.exp(-0.16*dt);           // decay
+    drawPolys(p.polys, heatColor(p.heat), "rgba(200,215,235,0.30)", 1.1);
+  }
+
+  // sanction ring (pulsing dashed coastline halo)
+  for(const s of SANCTIONS){
+    if(t>=s.d && t<=s.d+s.dur){
+      const ph=(t-s.d)/s.dur, a=Math.sin(Math.PI*ph);
+      ctx.save(); ctx.setLineDash([7,7]); ctx.lineDashOffset = -(now/60)%14;
+      ctx.strokeStyle=`rgba(62,207,208,${0.55*a})`; ctx.lineWidth=2.4;
+      ctx.beginPath();
+      const c=px(53.5,32.5); const s0=scale();
+      ctx.ellipse(c[0], c[1], 9.2*COSL*s0, 7.4*s0, 0, 0.15*Math.PI, 0.95*Math.PI);
+      ctx.stroke(); ctx.restore();
+    }
+  }
+
+  // war / strike flows
+  for(const f of FLOWS){
+    if(t<f.d || t>f.d+f.dur) continue;
+    const A=CITIES[f.from]; const ph=(t-f.d)/f.dur;
+    for(const tk of f.to){
+      const B=CITIES[tk]; const [x1,y1]=px(A.lon,A.lat), [x2,y2]=px(B.lon,B.lat);
+      const mx=(x1+x2)/2, my=(y1+y2)/2 - Math.hypot(x2-x1,y2-y1)*0.28;
+      ctx.save();
+      ctx.strokeStyle=f.color+"55"; ctx.lineWidth=1.6; ctx.setLineDash([5,6]);
+      ctx.lineDashOffset=-(now/40)%11;
+      ctx.beginPath(); ctx.moveTo(x1,y1); ctx.quadraticCurveTo(mx,my,x2,y2); ctx.stroke();
+      // travelling warhead (3 staggered)
+      for(let k=0;k<3;k++){
+        const u=(ph*1.6 + k/3)%1;
+        const bx=(1-u)*(1-u)*x1 + 2*(1-u)*u*mx + u*u*x2;
+        const by=(1-u)*(1-u)*y1 + 2*(1-u)*u*my + u*u*y2;
+        ctx.setLineDash([]);
+        ctx.fillStyle=f.color; ctx.beginPath(); ctx.arc(bx,by,3.2,0,6.283); ctx.fill();
+        ctx.fillStyle=f.color+"33"; ctx.beginPath(); ctx.arc(bx,by,7,0,6.283); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  // cities
+  ctx.textAlign="left";
+  for(const key in CITIES){ const c=CITIES[key]; const [x,y]=px(c.lon,c.lat);
+    if(x<-40||x>W+40||y<-40||y>H+40) continue;
+    const major=["tehran","mashhad","isfahan","ahvaz","tabriz","shiraz"].includes(key);
+    const r = major?3.4:2.4;
+    ctx.fillStyle="rgba(232,236,242,0.9)"; ctx.beginPath(); ctx.arc(x,y,r,0,6.283); ctx.fill();
+    if(major || cam.z>1.15){ ctx.fillStyle="rgba(210,220,232,0.75)";
+      ctx.font="11px Segoe UI"; ctx.fillText(c.name, x+6, y+4); }
+  }
+
+  // ripples
+  ripples = ripples.filter(r=>now-r.born < r.life);
+  for(const r of ripples){
+    const [x,y]=px(r.lon,r.lat); const age=(now-r.born)/r.life;
+    for(let k=0;k<r.rings;k++){
+      const u=Math.max(0, age - k*0.16); if(u<=0) continue;
+      const rad = u*(26 + r.rings*14);
+      ctx.strokeStyle = hexA(r.color, (1-u)*0.55); ctx.lineWidth = 2.2*(1-u)+0.4;
+      ctx.beginPath(); ctx.arc(x,y,rad,0,6.283); ctx.stroke();
+    }
+    if(age<0.25){ ctx.fillStyle=hexA(r.color,(0.25-age)*3);
+      ctx.beginPath(); ctx.arc(x,y,4,0,6.283); ctx.fill(); }
+  }
+
+  // vignette
+  const v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45, W/2,H/2, Math.max(W,H)*0.8);
+  v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,0.55)");
+  ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
+}
+function hexA(hex,a){ const n=parseInt(hex.slice(1),16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`; }
+
+/* ── rial sparkline ───────────────────────────────────────── */
+const rc=document.getElementById("rialchart"), rx=rc.getContext("2d");
+function drawRial(){
+  const w=rc.clientWidth,h=rc.clientHeight; rc.width=w*DPR; rc.height=h*DPR; rx.setTransform(DPR,0,0,DPR,0,0);
+  rx.clearRect(0,0,w,h);
+  const data=window.IRAN_RIAL.filter(p=>p[0]<=t+0.01);
+  if(data.length<2) return;
+  const lo=Math.log10(50), hi=Math.log10(1.8e6);
+  const X=yr=>(yr-T0)/(T1-T0)*(w-4)+2, Y=v=>h-3-((Math.log10(v)-lo)/(hi-lo))*(h-8);
+  rx.beginPath(); rx.moveTo(X(data[0][0]),Y(data[0][1]));
+  for(const [yr,v] of data) rx.lineTo(X(yr),Y(v));
+  rx.strokeStyle="#ff8f6b"; rx.lineWidth=1.6; rx.stroke();
+  const last=data[data.length-1];
+  rx.fillStyle="#ff8f6b"; rx.beginPath(); rx.arc(X(last[0]),Y(last[1]),2.6,0,6.283); rx.fill();
+  document.getElementById("rial-val").textContent = last[1]>=1e6
+    ? (last[1]/1e6).toFixed(2)+"M / $" : last[1].toLocaleString()+" / $";
+}
+
+/* ── transport UI ─────────────────────────────────────────── */
+const scrub=document.getElementById("scrub"), fillbar=document.getElementById("fillbar");
+const playbtn=document.getElementById("playbtn");
+function setPlaying(p){ playing=p; playbtn.textContent=p?"⏸":"▶"; }
+playbtn.onclick=()=>setPlaying(!playing);
+document.querySelectorAll("#speeds button").forEach(b=>b.onclick=()=>{
+  speed=parseFloat(b.dataset.s);
+  document.querySelectorAll("#speeds button").forEach(x=>x.classList.toggle("active",x===b));
+});
+scrub.addEventListener("input",()=>{ t=parseFloat(scrub.value); ripples=[]; syncCardToTime(); });
+
+const chDiv=document.getElementById("chapters");
+CHAPTERS.forEach(ch=>{ const b=document.createElement("button"); b.textContent=ch.label;
+  b.dataset.t=ch.t; b.onclick=()=>{ t=ch.t-0.01; scrub.value=t; ripples=[]; syncCardToTime(); };
+  chDiv.appendChild(b); });
+
+const ticksDiv=document.getElementById("ticks");
+EVENTS.forEach(e=>{ const i=document.createElement("i");
+  i.style.left=((e.d-T0)/(T1-T0)*100)+"%"; i.style.background=TYPE_COLOR[e.type];
+  ticksDiv.appendChild(i); });
+
+function jumpEvent(dir){
+  if(dir>0){ for(const e of EVENTS){ if(e.d>t+0.001){ t=e.d; break; } } }
+  else { for(let i=EVENTS.length-1;i>=0;i--){ if(EVENTS[i].d<t-0.001){ t=EVENTS[i].d; break; } } }
+  scrub.value=t; ripples=[]; syncCardToTime();
+}
+window.addEventListener("keydown",ev=>{
+  if(ev.code==="Space"){ ev.preventDefault(); setPlaying(!playing); }
+  if(ev.code==="ArrowRight") jumpEvent(1);
+  if(ev.code==="ArrowLeft") jumpEvent(-1);
+});
+
+/* ── loop ─────────────────────────────────────────────────── */
+let prev=performance.now(), firedIdx=0;
+function loop(now){
+  const dt=Math.min(0.1,(now-prev)/1000); prev=now;
+  if(playing){
+    if(hold>0){ hold-=dt; }
+    else { t += dt*1.2*speed; if(t>=T1){ t=T1; setPlaying(false); } }
+    while(firedIdx<EVENTS.length && EVENTS[firedIdx].d<=t){ fire(EVENTS[firedIdx]); firedIdx++; }
+    scrub.value=t;
+  }
+  // camera follows chapter
+  const ch=chapterAt(t); cam.tx=ch.c[0]; cam.ty=ch.c[1]; cam.tz=ch.zoom;
+  const k=1-Math.exp(-1.1*dt);
+  cam.x+=(cam.tx-cam.x)*k; cam.y+=(cam.ty-cam.y)*k; cam.z+=(cam.tz-cam.z)*k;
+
+  draw(now,dt);
+  document.getElementById("year").textContent = Math.floor(t);
+  document.getElementById("chapter").textContent = ch.label;
+  fillbar.style.width=((t-T0)/(T1-T0)*100)+"%";
+  chDiv.querySelectorAll("button").forEach(b=>b.classList.toggle("active", parseFloat(b.dataset.t)===ch.t));
+  drawRial();
+  requestAnimationFrame(loop);
+}
+// reset scrubber-jump bookkeeping when scrubbing backwards
+scrub.addEventListener("input",()=>{ firedIdx=0; for(const e of EVENTS){ if(e.d<=t) firedIdx++; } });
+syncCardToTime();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
